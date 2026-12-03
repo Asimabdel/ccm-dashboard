@@ -172,8 +172,10 @@ function englishGroups(area: string, nearby: string[], o: KitOptions, brand: str
     },
     {
       name: "Diabetes and blood pressure", about: "People looking for ongoing care: the patients who stay for years.",
+      // Google's upload refused "diabetes doctor near me" and "diabetes doctor <area>" under its "Health in
+      // personalized advertising" policy (2026-12-03), so they are left out; the rest passed its check.
       keywords: [
-        p("diabetes doctor near me"), p("high blood pressure doctor near me"), p("doctor for diabetes"), p("cholesterol doctor near me"), p(`diabetes doctor ${a}`),
+        p("high blood pressure doctor near me"), p("doctor for diabetes"), p("cholesterol doctor near me"),
         p("primary care for diabetes"), p("hypertension doctor near me"),
       ],
       headlines: ["Diabetes & Blood Pressure Care", "Ongoing Care, One Team", "Help Managing Diabetes", "Blood Pressure Checkups", ...shared],
