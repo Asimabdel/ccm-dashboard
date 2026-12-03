@@ -109,7 +109,8 @@ function englishGroups(area: string, nearby: string[], o: KitOptions, brand: str
     "Most Insurance Accepted",
     "Se Habla Español",
     "Mon-Fri, 9 AM to 5 PM",
-    `Call ${CLINIC_PHONE}`,
+    // No phone number in ad text: Google rejects it. The number goes in the call extension (see settings).
+    "Call or Book Online Today",
     ...(o.sameWeek ? ["Appointments This Week"] : []),
   ];
   const descriptions = [
@@ -213,7 +214,7 @@ function spanishGroups(areas: string[], o: KitOptions, brand: string): KitAdGrou
     "Aceptamos Muchos Seguros",
     "Clínica Médica Cerca de Usted",
     "Lunes a Viernes, 9 a 5",
-    `Llame al ${CLINIC_PHONE}`,
+    "Llame o Haga Su Cita Hoy",
     fit(brand, "Su Clínica de Confianza"),
     ...(o.sameWeek ? ["Citas Esta Semana"] : []),
   ];
@@ -358,7 +359,7 @@ export function buildAdKit(clinics: KitClinic[], o: KitOptions): AdKit {
       { label: "Bidding", value: "Start with \"Maximize clicks\" and a top price per click of $6. After about 30 bookings are counted, switch to \"Maximize conversions\"." },
       { label: "Search words", value: "Phrase and exact match only, as listed. No broad match for the first two months." },
       { label: "Tracking", value: "Paste each campaign's \"Final URL suffix\" in Campaign settings → Campaign URL options. That is what lets MyPCP count each booking." },
-      { label: "Phone", value: "Add a call extension. Show it Mon-Fri 9 AM to 5 PM only, so nobody calls an empty office." },
+      { label: "Phone", value: `Add a call extension with ${CLINIC_PHONE}. Show it Mon-Fri 9 AM to 5 PM only, so nobody calls an empty office. Never type a phone number into a headline or description: Google rejects the ad.` },
       { label: "First two weeks", value: "Open \"Search terms\" twice a week and add anything off-target to the blocked words. This is where most wasted money is caught." },
     ],
     confirm: [

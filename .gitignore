@@ -115,3 +115,6 @@ temp/
 client/public/__manus__/version.json
 .project-config.json
 .deploy-backups/
+
+# Files made for uploading to Google Ads (scripts/ads-google-import.ts)
+ads-launch/

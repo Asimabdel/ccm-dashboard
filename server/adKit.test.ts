@@ -44,6 +44,15 @@ describe("the campaign kit", () => {
     }
   });
 
+  it("never writes a phone number into ad text (Google rejects it; the number goes in the call extension)", () => {
+    const kit = buildAdKit(CLINICS, ALL);
+    const phone = /\d{3}\D{0,2}\d{3}\D?\d{4}/;
+    for (const c of kit.campaigns) for (const g of c.adGroups) for (const line of [...g.headlines, ...g.descriptions]) expect(line, line).not.toMatch(phone);
+    for (const s of kit.sitelinks) for (const line of [s.text, s.line1, s.line2]) expect(line, line).not.toMatch(phone);
+    for (const line of kit.callouts) expect(line, line).not.toMatch(phone);
+    expect(kit.settings.find((s) => s.label === "Phone")!.value).toMatch(phone);
+  });
+
   it("builds one English campaign per clinic and one Spanish one, and splits the budget to the cent", () => {
     const kit = buildAdKit(CLINICS.slice(0, 3), ALL);
     expect(kit.campaigns.map((c) => c.code)).toEqual(["g-katy-en", "g-cypress-en", "g-west-houston-en", "g-espanol"]);
