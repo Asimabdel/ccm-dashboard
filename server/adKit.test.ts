@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AD_LIMITS, buildAdKit, kitArea, kitNegatives, kitRows, kitShortName, type KitClinic, type KitOptions } from "../shared/adKit";
+import { AD_LIMITS, WEIGHT_LOSS_PAGE, buildAdKit, kitArea, kitNegatives, kitRows, kitShortName, weightLossCampaign, type KitClinic, type KitOptions } from "../shared/adKit";
 import { isAdCode } from "../shared/ads";
 
 const CLINICS: KitClinic[] = [
@@ -53,6 +53,37 @@ describe("the campaign kit", () => {
     expect(kit.settings.find((s) => s.label === "Phone")!.value).toMatch(phone);
   });
 
+  it("has a walk-in group that never bids on urgent care, and keeps emergencies blocked", () => {
+    const kit = buildAdKit(CLINICS, ALL);
+    for (const c of kit.campaigns.filter((x) => x.language === "en")) {
+      const walkIn = c.adGroups.find((g) => g.name === "Walk-in clinic")!;
+      expect(walkIn.keywords.map((k) => k.text)).toContain("walk in clinic near me");
+      for (const g of c.adGroups) for (const k of g.keywords) expect(k.text, k.text).not.toMatch(/urgent care|emergency/);
+      expect(c.negatives).toEqual(expect.arrayContaining(["urgent care", "emergency", "24 hour"]));
+    }
+    expect(kit.confirm.join(" ")).toMatch(/Walk-ins really are seen the same day/);
+  });
+
+  it("builds the weight loss test campaign inside Google's limits, with no medicine names and no promises", () => {
+    const { campaign, dropped } = weightLossCampaign(CLINICS, 304);
+    expect(dropped).toEqual([]);
+    expect(campaign.code).toBe("g-weight-loss-en");
+    expect(campaign.dailyBudgetCents).toBe(1000);
+    expect(campaign.finalUrl).toBe(WEIGHT_LOSS_PAGE);
+    expect(campaign.suffix).toContain("utm_campaign=g-weight-loss-en&adc=g-weight-loss-en");
+    const g = campaign.adGroups[0]!;
+    expect(g.headlines.length).toBeGreaterThanOrEqual(AD_LIMITS.minHeadlines);
+    expect(g.headlines.length).toBeLessThanOrEqual(AD_LIMITS.maxHeadlines);
+    for (const h of g.headlines) expect(h.length, h).toBeLessThanOrEqual(AD_LIMITS.headline);
+    for (const d of g.descriptions) expect(d.length, d).toBeLessThanOrEqual(AD_LIMITS.description);
+    const medicine = /ozempic|wegovy|semaglutide|mounjaro|zepbound|tirzepatide|phentermine|injection|pill/i;
+    for (const line of [...g.headlines, ...g.descriptions, ...g.keywords.map((k) => k.text)]) {
+      expect(line, line).not.toMatch(medicine);
+      expect(line, line).not.toMatch(/guarantee|lose \d+|pounds|lbs/i);
+    }
+    expect(campaign.negatives).toEqual(expect.arrayContaining(["ozempic", "semaglutide", "surgery", "medicaid"]));
+  });
+
   it("builds one English campaign per clinic and one Spanish one, and splits the budget to the cent", () => {
     const kit = buildAdKit(CLINICS.slice(0, 3), ALL);
     expect(kit.campaigns.map((c) => c.code)).toEqual(["g-katy-en", "g-cypress-en", "g-west-houston-en", "g-espanol"]);
@@ -79,7 +110,7 @@ describe("the campaign kit", () => {
     const text = JSON.stringify(plain);
     expect(text).not.toContain("Appointments This Week");
     expect(text).not.toContain("No Insurance?");
-    expect(plain.campaigns[0]!.adGroups.map((g) => g.name)).toEqual(["Doctor near me", "New patients", "Insurance", "Physicals and checkups", "Diabetes and blood pressure"]);
+    expect(plain.campaigns[0]!.adGroups.map((g) => g.name)).toEqual(["Doctor near me", "New patients", "Insurance", "Physicals and checkups", "Diabetes and blood pressure", "Walk-in clinic"]);
     expect(buildAdKit(CLINICS.slice(0, 1), ALL).campaigns[0]!.adGroups.at(-1)!.name).toBe("No insurance");
   });
 

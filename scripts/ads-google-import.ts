@@ -17,9 +17,9 @@
 //
 // Nothing here talks to Google. Areas: the upload takes "miles around a named place", not a street address, so
 // each clinic's circle is drawn around its ZIP code; the exact address can be set in the campaign's Locations later.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { AD_LIMITS, buildAdKit, type KitClinic } from "../shared/adKit";
+import { AD_LIMITS, buildAdKit, weightLossCampaign, type KitClinic } from "../shared/adKit";
 import { CLINIC_PHONE } from "../shared/insurance";
 
 /** "place" is the ZIP code the way Google names it (its preview suggests the spelling when it is off). */
@@ -37,6 +37,12 @@ if (!Number.isFinite(monthlyBudget) || monthlyBudget <= 0) throw new Error("Mont
 const kit = buildAdKit(CLINICS, { monthlyBudget, spanish: true, selfPay: false, sameWeek: false });
 if (kit.dropped.length) throw new Error(`Lines over Google's limits:\n${kit.dropped.join("\n")}`);
 
+// The weight loss test: its own campaign and its own money (second argument, dollars a month; 304 is $10 a day).
+const weightLossMonthly = Number(process.argv[3] ?? 304);
+const weightLoss = weightLossCampaign(CLINICS, weightLossMonthly);
+if (weightLoss.dropped.length) throw new Error(`Lines over Google's limits:\n${weightLoss.dropped.join("\n")}`);
+const allCampaigns = [...kit.campaigns, weightLoss.campaign];
+
 type Row = Record<string, string>;
 const HEADLINES = Array.from({ length: AD_LIMITS.maxHeadlines }, (_, i) => `Headline ${i + 1}`);
 const DESCRIPTIONS = Array.from({ length: AD_LIMITS.maxDescriptions }, (_, i) => `Description ${i + 1}`);
@@ -44,7 +50,7 @@ const placeOf = new Map(CLINICS.map((c) => [c.id, c.place]));
 const area = (clinicIds: number[], miles: number) => Array.from(new Set(clinicIds.map((id) => placeOf.get(id)!))).map((place) => `${miles} | mi | ${place}`).join(" ; ");
 
 const campaigns: Row[] = [], adGroups: Row[] = [], keywords: Row[] = [], negatives: Row[] = [], ads: Row[] = [], sitelinks: Row[] = [];
-for (const c of kit.campaigns) {
+for (const c of allCampaigns) {
   campaigns.push({
     "Row Type": "Campaign", Action: "Add", "Campaign status": "Paused", Campaign: c.googleName, "Campaign type": "Search", Networks: "Google search",
     Budget: (c.dailyBudgetCents / 100).toFixed(2), "Budget type": "Daily", "Bid strategy type": "Maximize clicks", Language: c.language === "es" ? "en; es" : "en",
@@ -103,6 +109,22 @@ const extras = [
   "",
 ].join("\r\n");
 writeFileSync(resolve(dir, "google-ads-extras.txt"), "﻿" + extras, "utf8");
+
+// What is NEW since the last upload: pass the folder holding the files that are already in Google Ads as the third
+// argument (for example ads-launch/live-2026-12-03) and only the lines missing from it are written to ads-launch/add/.
+// Uploading a line Google already has would be refused as a duplicate, so always upload from add/ after the first time.
+const baseline = process.argv[4] ? resolve(process.cwd(), process.argv[4]) : null;
+if (baseline) {
+  const addDir = resolve(dir, "add");
+  mkdirSync(addDir, { recursive: true });
+  for (const f of FILES) {
+    const lines = f.rows.map((r) => f.columns.map((c) => cell(r[c] ?? "")).join(","));
+    const old = existsSync(resolve(baseline, f.name)) ? new Set(readFileSync(resolve(baseline, f.name), "utf8").replace(/^﻿/, "").split(/\r?\n/)) : new Set<string>();
+    const fresh = lines.filter((l) => !old.has(l));
+    writeFileSync(resolve(addDir, f.name), "﻿" + [f.columns.join(","), ...fresh].join("\r\n") + "\r\n", "utf8");
+    console.log(`  new in ${f.name}: ${fresh.length}`);
+  }
+}
 
 console.log(`Monthly budget $${monthlyBudget}: ${campaigns.length} campaigns, ${adGroups.length} ad groups, ${keywords.length} search words, ${negatives.length} blocked words, ${ads.length} ads, ${sitelinks.length} sitelinks.`);
 for (const c of kit.campaigns) console.log(`  ${c.googleName}: $${(c.dailyBudgetCents / 100).toFixed(2)} a day ($${(c.monthlyBudgetCents / 100).toFixed(2)} a month)`);
