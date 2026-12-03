@@ -62,7 +62,7 @@ describe("the campaign kit", () => {
     expect(kit.campaigns[0]!.dailyBudgetCents).toBe(1645);
     expect(kit.campaigns[3]!.areas.length).toBe(3);
     expect(kit.campaigns[3]!.clinicId).toBeNull();
-    expect(kit.campaigns[0]!.suffix).toBe("utm_source=google&utm_medium=cpc&utm_campaign=g-katy-en&utm_term={keyword}&utm_content={creative}&utm_device={device}");
+    expect(kit.campaigns[0]!.suffix).toBe("utm_source=google&utm_medium=cpc&utm_campaign=g-katy-en&adc=g-katy-en&utm_term={keyword}&utm_content={creative}&utm_device={device}");
     expect(kit.campaigns[0]!.googleName).toContain("g-katy-en");
   });
 

@@ -7,6 +7,9 @@
   2. When they send a booking request, the tag rides along with it (a small "ad" part added to the request the
      booking screen already sends). MyPCP then counts the booking under that campaign (server/adsDb.ts).
 
+  The link also carries the code a second time as "adc": the site's own redirect from www.mypcpdr.com to
+  mypcpdr.com drops utm_source / utm_medium / utm_campaign, and "adc" survives it. Installed 2026-12-03.
+
   The booking screen's own code is not changed. Switch it off for one browser with ?adtag=off (back on: ?adtag=on);
   remove the block to switch it off for everyone.
 
@@ -27,7 +30,7 @@
       if (localStorage.getItem(OFF) === '1') return;
     } catch (e) { return; }
     var clip = function (v, n) { return v ? String(v).slice(0, n) : ''; };
-    var campaign = q.get('utm_campaign');
+    var campaign = q.get('utm_campaign') || q.get('adc');
     if (campaign) {
       var tag = {
         campaign: clip(campaign, 60), source: clip(q.get('utm_source'), 40), medium: clip(q.get('utm_medium'), 40),

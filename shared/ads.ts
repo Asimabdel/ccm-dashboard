@@ -47,7 +47,9 @@ export const AD_SITE = "https://mypcpdr.com/";
  */
 export function trackingSuffix(c: { channel: string; code: string }): string {
   const ch = adChannel(c.channel);
-  const base = `utm_source=${ch.source}&utm_medium=${ch.medium}&utm_campaign=${c.code}`;
+  // "adc" repeats the code: the website's own redirect (www → mypcpdr.com) drops utm_source / utm_medium /
+  // utm_campaign but leaves other names alone, so a link typed with "www" is still counted (checked 2026-12-03).
+  const base = `utm_source=${ch.source}&utm_medium=${ch.medium}&utm_campaign=${c.code}&adc=${c.code}`;
   if (c.channel === "google_search") return `${base}&utm_term={keyword}&utm_content={creative}&utm_device={device}`;
   if (c.channel === "facebook") return `${base}&utm_content={{ad.name}}`;
   return base;
@@ -56,7 +58,7 @@ export function trackingSuffix(c: { channel: string; code: string }): string {
 export function trackingUrl(c: { channel: string; code: string; landingUrl?: string | null }): string {
   const ch = adChannel(c.channel);
   const page = (c.landingUrl || AD_SITE).trim();
-  return `${page}${page.includes("?") ? "&" : "?"}utm_source=${ch.source}&utm_medium=${ch.medium}&utm_campaign=${c.code}`;
+  return `${page}${page.includes("?") ? "&" : "?"}utm_source=${ch.source}&utm_medium=${ch.medium}&utm_campaign=${c.code}&adc=${c.code}`;
 }
 
 // ── What the website hands over with a booking ───────────────────────────────

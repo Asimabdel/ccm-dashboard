@@ -30,10 +30,10 @@ describe("campaign codes and tracking links", () => {
     expect(isAdCode("-katy")).toBe(false);
   });
   it("builds the link endings each ad service fills in", () => {
-    expect(trackingSuffix({ channel: "google_search", code: "g-katy-en" })).toBe("utm_source=google&utm_medium=cpc&utm_campaign=g-katy-en&utm_term={keyword}&utm_content={creative}&utm_device={device}");
+    expect(trackingSuffix({ channel: "google_search", code: "g-katy-en" })).toBe("utm_source=google&utm_medium=cpc&utm_campaign=g-katy-en&adc=g-katy-en&utm_term={keyword}&utm_content={creative}&utm_device={device}");
     expect(trackingSuffix({ channel: "facebook", code: "fb-es" })).toContain("utm_content={{ad.name}}");
-    expect(trackingUrl({ channel: "mail", code: "flyer-1" })).toBe("https://mypcpdr.com/?utm_source=mail&utm_medium=print&utm_campaign=flyer-1");
-    expect(trackingUrl({ channel: "mail", code: "flyer-1", landingUrl: "https://mypcpdr.com/es?x=1" })).toBe("https://mypcpdr.com/es?x=1&utm_source=mail&utm_medium=print&utm_campaign=flyer-1");
+    expect(trackingUrl({ channel: "mail", code: "flyer-1" })).toBe("https://mypcpdr.com/?utm_source=mail&utm_medium=print&utm_campaign=flyer-1&adc=flyer-1");
+    expect(trackingUrl({ channel: "mail", code: "flyer-1", landingUrl: "https://mypcpdr.com/es?x=1" })).toBe("https://mypcpdr.com/es?x=1&utm_source=mail&utm_medium=print&utm_campaign=flyer-1&adc=flyer-1");
   });
   it("guesses the channel for a code it has never seen", () => {
     expect(channelForSource("google", "cpc")).toBe("google_search");
