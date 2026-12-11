@@ -96,6 +96,23 @@ describe("spend", () => {
     ]);
   });
   it("reads a Facebook export and says when a file has no days", () => {
+    // The file Google really sends with every column on: its total lines carry a day, "--" for the campaign, and
+    // "Total: ..." under Campaign status. None of them may come through as a campaign, or the spend is counted twice.
+    const wide = parseSpendFile([
+      ["Campaign report"], ["December 1, 2026 - December 2, 2026"],
+      ["Day", "Campaign status", "Campaign", "Budget", "Currency code", "Impr.", "Clicks", "Cost"],
+      ["2026-12-01", "Enabled", "Search | Katy | g-katy-en", "15.42", "USD", "120", "5", "21.31"],
+      ["2026-12-02", "Enabled", "Search | Katy | g-katy-en", "15.42", "USD", "94", "10", "38.84"],
+      ["2026-12-01", "Paused", "Performance Max-1", "10.00", "USD", "0", "0", "0.00"],
+      [" --", "Total: Campaigns", " --", " --", "USD", "214", "15", "60.15"],
+      ["2026-12-01", "Total: Campaigns", " --", " --", "USD", "120", "5", "21.31"],
+      ["2026-12-02", "Total: Campaigns", " --", " --", " --", "0", "0", "0"],
+      ["", "Total: Account", "", "", "USD", "214", "15", "60.15"],
+      ["2026-12-02", "Total: Search", "", "", "USD", "94", "10", "38.84"],
+    ]);
+    expect(wide.rows.map((r) => r.campaignName)).toEqual(["Search | Katy | g-katy-en", "Search | Katy | g-katy-en", "Performance Max-1"]);
+    expect(wide.rows.reduce((s, r) => s + r.costCents, 0)).toBe(6015);
+    expect(wide.skipped).toBe(0);
     const fb = parseSpendFile([["Reporting starts", "Reporting ends", "Campaign name", "Impressions", "Link clicks", "Amount spent (USD)"], ["2026-11-01", "2026-11-01", "FB Familias", "5000", "44", "20"]]);
     expect(fb.kind).toBe("facebook");
     expect(fb.rows[0]).toEqual({ campaignName: "FB Familias", day: "2026-11-01", costCents: 2000, clicks: 44, impressions: 5000 });

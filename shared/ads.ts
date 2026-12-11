@@ -185,7 +185,9 @@ export function parseSpendFile(rows: string[][]): SpendFile {
   let skipped = 0;
   for (const r of rows.slice(headerRow + 1)) {
     const name = String(r[col.campaign] ?? "").trim();
-    if (!name || /^total\b/i.test(name) || /^total\b/i.test(String(r[0] ?? "").trim())) continue;
+    // Google's total lines: "Total: Campaigns" sits in the first column, or (when the file has more columns)
+    // under "Campaign status" with "--" where the campaign name would be.
+    if (!name || /^[-–—]+$/.test(name) || /^total\b/i.test(name) || /^total\b/i.test(String(r[0] ?? "").trim()) || r.some((c) => /^total\s*:/i.test(String(c ?? "").trim()))) continue;
     const costCents = sheetCents(r[col.cost]);
     const day = col.day >= 0 ? parseAdDay(String(r[col.day] ?? "")) : null;
     if (costCents == null || costCents < 0 || (col.day >= 0 && !day)) { skipped++; continue; }
