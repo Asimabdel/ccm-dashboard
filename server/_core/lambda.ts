@@ -264,6 +264,14 @@ export const handler = async (event: any, context: any) => {
     const { currentMonth } = await import("../seed");
     return transferCoordinator({ provider: String(event.provider ?? ""), to: String(event.to ?? ""), month: typeof event.month === "string" && /^\d{4}-\d{2}$/.test(event.month) ? event.month : currentMonth(), apply: event.apply === true });
   }
+  // Share a just-imported, still-unassigned batch between coordinators (IAM-only): {from, to?, names:[...], prefer?:{provider: coordinator}, apply?}; a dry run (counts) unless apply is true.
+  if (event && event.__job === "split-import" && !event.requestContext && !event.version) {
+    const { splitImport } = await import("../importSplit");
+    const { currentMonth } = await import("../seed");
+    const names = Array.isArray(event.names) ? event.names.map(String) : [];
+    const prefer = event.prefer && typeof event.prefer === "object" ? Object.fromEntries(Object.entries(event.prefer as Record<string, unknown>).map(([k, v]) => [k, String(v)])) : undefined;
+    return splitImport({ from: String(event.from ?? ""), to: typeof event.to === "string" ? event.to : undefined, names, prefer, month: typeof event.month === "string" && /^\d{4}-\d{2}$/.test(event.month) ? event.month : currentMonth(), apply: event.apply === true });
+  }
   // Which days each provider worked: schedule (seen) vs Practice Fusion visits, per day (IAM-only; counts only).
   if (event && event.__job === "provider-days" && !event.requestContext && !event.version) {
     const { providerDays } = await import("../providerDays");
