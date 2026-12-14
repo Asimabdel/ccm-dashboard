@@ -88,6 +88,21 @@ export function ClockStrip({ className }: { className?: string }) {
           <button onClick={c.clockIn} disabled={c.busy} className={cn(big, "bg-emerald-600 hover:bg-emerald-700")}>{c.busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Clock in</button>
         )}
       </div>
+      {c.locating && (
+        <p className="text-xs text-slate-500 dark:text-slate-400" role="status">Checking where you are… If your browser asks to use your location, choose <b>Allow</b>.</p>
+      )}
+      {c.locationHelp && !c.locating && !open && (
+        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-950 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100">
+          <p className="flex items-start gap-1.5 font-semibold"><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {c.locationHelp.title}</p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-6 text-xs">
+            {c.locationHelp.steps.map((s) => <li key={s}>{s}</li>)}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button onClick={onLunchSince && ends != null && now < ends ? c.endLunch : c.clockIn} disabled={c.busy} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-60">Try again</button>
+            <button onClick={() => setFixing({ date: d.today })} className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 dark:border-red-700 dark:bg-transparent dark:text-red-100"><Wrench size={12} /> Still stuck? Ask your manager to add your time</button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/team-schedule" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400"><UsersRound size={13} /> Who's working today</Link>
         <button onClick={() => setFixing({ date: d.today })} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400"><Wrench size={13} /> Fix a punch</button>

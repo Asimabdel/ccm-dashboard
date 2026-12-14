@@ -39,8 +39,8 @@ function clientIp(ctx: Ctx): string | null {
   return (typeof fwd === "string" ? fwd.split(",")[0]!.trim() : null) || req?.ip || null;
 }
 /** The device's location sent with a clock in / out (optional; clocking in needs it unless on the clinic's internet). */
-const clockWhereInput = z.object({ position: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100_000) }).nullish() }).optional();
-const whereOf = (ctx: Ctx, input?: { position?: { lat: number; lng: number; accuracy: number } | null }) => ({ ip: clientIp(ctx), position: input?.position ?? null });
+const clockWhereInput = z.object({ position: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100_000) }).nullish(), problem: z.enum(["blocked", "no_fix", "unsupported"]).nullish() }).optional();
+const whereOf = (ctx: Ctx, input?: { position?: { lat: number; lng: number; accuracy: number } | null; problem?: string | null }) => ({ ip: clientIp(ctx), position: input?.position ?? null, problem: input?.problem ?? null });
 
 /** After a punch fix: close the person's late / no-show / clock-out alert tasks for those days if nothing's left. */
 async function afterFix(userId: number, dates: string[], byUserId: number) {

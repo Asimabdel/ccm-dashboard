@@ -535,7 +535,7 @@ export async function setClinicNetwork(clinicId: number, ip: string, add: boolea
   await db.update(clinics).set({ clockNetworks: next }).where(eq(clinics.id, clinicId));
 }
 
-export interface ClockWhere { ip: string | null; position: DevicePosition | null }
+export interface ClockWhere { ip: string | null; position: DevicePosition | null; /** Why the device sent no location (for the log of refused clock-ins). */ problem?: string | null }
 
 export const LOCATION_NEEDED = "Turn on location to clock in: allow location for mypcpcare.com when your browser asks (or in its settings), or connect to the clinic's Wi-Fi, then try again.";
 
@@ -557,7 +557,11 @@ export async function clockIn(userId: number, where: ClockWhere = { ip: null, po
   const places = await clinicPlaces();
   const clinicId = shift ? shift.clinicId : profile?.homeClinicId ?? null;
   const loc = checkClockLocation({ clinicId, remote: !!shift && shift.clinicId == null, clinics: places, ip: where.ip, position: where.position });
-  if (loc.check === "unknown") return { error: LOCATION_NEEDED };
+  if (loc.check === "unknown") {
+    // Kept in the log (who and why; no location, no internet address) so "how many clock-ins were refused?" has an answer.
+    console.warn(`[clock] refused: no location user=${userId} clinic=${clinicId ?? "none"} why=${where.problem ?? "not_given"}`);
+    return { error: LOCATION_NEEDED };
+  }
   // Lateness counts only for the first punch of a shift (not the return from lunch).
   let minutesLate = 0;
   if (shift && attendanceTracked(profile, today)) {

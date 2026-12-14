@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { awayNote, getClockPosition, type ClockPosition } from "@/lib/clockPosition";
+import { awayNote, clockLocationHelp, locateForClock, type ClockPosition, type ClockPositionProblem } from "@/lib/clockPosition";
 import { localMinutes, timeToMinutes } from "@shared/workforce";
 import { clockNudge, dayWork, type ClockNudge, type PunchLike } from "@shared/attendance";
 
@@ -14,10 +14,19 @@ export function useClock(enabled = true) {
   const day = trpc.workforce.me.today.useQuery(undefined, { enabled, refetchInterval: 60_000, refetchIntervalInBackground: true, staleTime: 20_000 });
   const refresh = () => { void utils.workforce.me.today.invalidate(); void utils.workforce.me.attendance.invalidate(); };
   const [locating, setLocating] = useState(false);
-  const locationError = (e: { message: string }) => toast.error(e.message, { duration: e.message.startsWith("Turn on location") ? 12_000 : 5_000 });
+  // A clock-in the server refused for want of a location stays on the page (with what to do) until it works:
+  // a toast alone was easy to miss, and people believed they were on the clock (2026-12-14).
+  const lastProblem = useRef<ClockPositionProblem | null>(null);
+  const [refused, setRefused] = useState<ClockPositionProblem | "unknown" | null>(null);
+  const locationError = (e: { message: string }) => {
+    const needsLocation = e.message.startsWith("Turn on location");
+    if (needsLocation) setRefused(lastProblem.current ?? "unknown");
+    toast.error(needsLocation ? "You're not clocked in yet: MyPCP couldn't get this device's location. See the steps on the page." : e.message, { duration: needsLocation ? 12_000 : 5_000 });
+  };
   const clockIn = trpc.workforce.me.clockIn.useMutation({
     onSuccess: (r) => {
       refresh();
+      setRefused(null);
       r.minutesLate > 0 ? toast.warning(`Clocked in, ${r.minutesLate} min after your shift start`) : toast.success("Clocked in. Have a great shift!");
       const note = awayNote(r);
       if (note) toast.info(note, { duration: 8_000 });
@@ -26,13 +35,15 @@ export function useClock(enabled = true) {
   });
   const clockOut = trpc.workforce.me.clockOut.useMutation({ onSuccess: () => { refresh(); toast.success("Clocked out. See you next time!"); }, onError: (e) => toast.error(e.message) });
   const startLunch = trpc.workforce.me.startLunch.useMutation({ onSuccess: () => { refresh(); toast.success("Enjoy your lunch. Tap End lunch when you're back."); }, onError: (e) => toast.error(e.message) });
-  const endLunch = trpc.workforce.me.endLunch.useMutation({ onSuccess: () => { refresh(); toast.success("Welcome back. You're on the clock."); }, onError: locationError });
+  const endLunch = trpc.workforce.me.endLunch.useMutation({ onSuccess: () => { refresh(); setRefused(null); toast.success("Welcome back. You're on the clock."); }, onError: locationError });
   // Every clock in / out first asks the device where it is (only at that moment).
-  const withPosition = (run: (position: ClockPosition | null) => void) => async () => {
+  const withPosition = (run: (where: { position: ClockPosition | null; problem: ClockPositionProblem | null }) => void) => async () => {
     setLocating(true);
-    const position = await getClockPosition();
+    setRefused(null);
+    const where = await locateForClock();
+    lastProblem.current = where.problem;
     setLocating(false);
-    run(position);
+    run(where);
   };
 
   const d = day.data;
@@ -54,9 +65,11 @@ export function useClock(enabled = true) {
     nudge,
     busy: locating || clockIn.isPending || clockOut.isPending || startLunch.isPending || endLunch.isPending,
     locating,
-    clockIn: withPosition((position) => clockIn.mutate({ position })),
-    clockOut: withPosition((position) => clockOut.mutate({ position })),
-    startLunch: withPosition((position) => startLunch.mutate({ position })),
-    endLunch: withPosition((position) => endLunch.mutate({ position })),
+    /** Set while a clock-in was refused for want of a location: what to tell the person to do. */
+    locationHelp: refused ? clockLocationHelp(refused === "unknown" ? null : refused) : null,
+    clockIn: withPosition((where) => clockIn.mutate(where)),
+    clockOut: withPosition((where) => clockOut.mutate(where)),
+    startLunch: withPosition((where) => startLunch.mutate(where)),
+    endLunch: withPosition((where) => endLunch.mutate(where)),
   };
 }

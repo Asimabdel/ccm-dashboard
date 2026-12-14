@@ -3,6 +3,7 @@ import express from "express";
 import path from "path";
 import serverless from "serverless-http";
 import { createApp } from "./app";
+import { finishReply, isBinaryReply, type LambdaReply } from "./replyShrink";
 
 /**
  * AWS Lambda entry point (behind a Lambda Function URL — HTTPS built in).
@@ -18,13 +19,20 @@ import { createApp } from "./app";
 const app = createApp();
 
 const pub = path.resolve(import.meta.dirname, "public");
+// Every file under /assets has a fingerprint of its contents in its name, so a browser can keep it for good.
+// Before 2026-12-14 each page load asked the server about every one of them again (one Lambda run apiece).
+app.use("/assets", express.static(path.join(pub, "assets"), { immutable: true, maxAge: "365d", index: false }));
+// A program file that is gone (a tab left open across many releases): say so. Sending the page instead, as the
+// catch-all below would, is read by the browser as broken code.
+app.use("/assets", (_req, res) => { res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found"); });
 app.use(express.static(pub));
 app.use((req, res, next) => {
   if (req.path.startsWith("/api/") || req.path.startsWith("/manus-storage/")) return next();
   res.sendFile(path.join(pub, "index.html"));
 });
 
-const httpHandler = serverless(app);
+// Pictures and other non-text files go out as bytes (see isBinaryReply); text is compressed in finishReply.
+const httpHandler = serverless(app, { binary: isBinaryReply });
 
 /**
  * RDS only accepts connections from this function's security group, so schema
@@ -474,5 +482,8 @@ export const handler = async (event: any, context: any) => {
     const faxes = await refreshFaxStatuses({ deadline: started + 26_000 }).catch((e) => ({ error: String(e?.message ?? e).slice(0, 120) }));
     return { ...sync, faxes };
   }
-  return httpHandler(event, context);
+  // A web request: answer it, then compress the reply and keep it under AWS's size limit (see replyShrink.ts).
+  const startedAt = Date.now();
+  const reply = await httpHandler(event, context);
+  return finishReply(event, reply as LambdaReply, startedAt);
 };

@@ -40,7 +40,15 @@ export function ClockBanner() {
   return (
     <div className={cn("flex flex-wrap items-center gap-3 border-b px-4 py-2.5 text-sm md:px-6", warn ? "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" : "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100")} role="status">
       {c.nudge === "end_lunch" ? <Coffee size={16} className="shrink-0" /> : <Clock size={16} className="shrink-0" />}
-      <span className="min-w-0 flex-1 font-medium">{text(c)}</span>
+      <span className="min-w-0 flex-1 font-medium">
+        {text(c)}
+        {c.locating && <span className="block text-xs font-normal opacity-80">Checking where you are… If your browser asks to use your location, choose Allow.</span>}
+        {c.locationHelp && !c.locating && (
+          <span role="alert" className="mt-1 block rounded-md bg-red-100 px-2 py-1 text-xs font-semibold text-red-900 dark:bg-red-950 dark:text-red-100">
+            {c.locationHelp.title} {c.locationHelp.steps[0]} Still stuck? Open Home and use "Fix a punch" so your manager adds your time.
+          </span>
+        )}
+      </span>
       <button disabled={c.busy} onClick={c.nudge === "clock_out" ? c.clockOut : c.nudge === "end_lunch" ? c.endLunch : c.clockIn}
         className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60", c.nudge === "clock_out" ? "bg-slate-900 hover:bg-slate-800" : "bg-emerald-600 hover:bg-emerald-700")}>
         {c.busy ? <Loader2 size={13} className="animate-spin" /> : c.nudge === "clock_out" ? <LogOut size={13} /> : <LogIn size={13} />}
