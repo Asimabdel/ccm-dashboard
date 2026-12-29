@@ -49,6 +49,8 @@ export const WORKSPACE_CAPS = {
   chartBasic: ["admin", "office_manager", "staff", "provider", "front_desk", "medical_assistant"],
   /** Square payments: see payments, link them to patients, send payment links, charge on the Terminal. */
   payments: ["admin", "office_manager", "front_desk", "medical_assistant"],
+  /** Invoices: make an invoice for a patient, record payments on it, send it (2026-12-29, the practice's choice: front desk + managers; MAs mirror the front desk, limited to their offices). */
+  invoices: ["admin", "office_manager", "front_desk", "medical_assistant"],
   /** Give patients education handouts (send, print) for their conditions (e.g. printed at checkout). */
   education: ["admin", "office_manager", "staff", "provider", "front_desk", "medical_assistant"],
   /** CCM care plans: see, start and edit them (signing is for providers). Also reads the condition library. */

@@ -54,6 +54,9 @@ import IntakePrintPage from "./pages/IntakePrintPage";
 import PatientFormsPage from "./pages/PatientFormsPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import InvoicesPage from "./pages/InvoicesPage";
+import InvoicePage from "./pages/InvoicePage";
+import InvoiceViewPage from "./pages/InvoiceViewPage";
 import CarePlansPage from "./pages/CarePlansPage";
 import ConditionLibraryPage from "./pages/ConditionLibraryPage";
 import CarePlanPrintPage from "./pages/CarePlanPrintPage";
@@ -132,6 +135,10 @@ function Router() {
       <Route path="/documents/:id" component={DocumentEditorRoute} />
       <Route path="/documents" component={DocumentsPage} />
       <Route path="/payments" component={PaymentsPage} />
+      <Route path="/invoices/:id" component={InvoicePage} />
+      <Route path="/invoices" component={InvoicesPage} />
+      {/* Public: the page a patient opens from their invoice link (no MyPCP login; asks for the date of birth first). */}
+      <Route path="/i/:token" component={InvoiceViewPage} />
       <Route path="/folder/:key" component={FolderPage} />
       {/* Public: the page patients open from their forms link (no MyPCP login). */}
       <Route path="/f/:token" component={PatientFormsPage} />
@@ -155,7 +162,7 @@ function Router() {
 function App() {
   const [loc] = useLocation();
   // Patient forms page and printouts: no staff phone, always light.
-  const patientOrPrint = loc.startsWith("/f/") || loc.startsWith("/sign/") || loc === "/learn" || loc.startsWith("/learn/") || loc.endsWith("/print");
+  const patientOrPrint = loc.startsWith("/f/") || loc.startsWith("/i/") || loc.startsWith("/sign/") || loc === "/learn" || loc.startsWith("/learn/") || loc.endsWith("/print");
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light" switchable forceLight={patientOrPrint}>

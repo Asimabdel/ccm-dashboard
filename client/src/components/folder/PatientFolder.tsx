@@ -9,6 +9,7 @@ import { Btn, EmptyState, ErrorNote, Loading, Panel, inputCls } from "@/componen
 import { PatientChartPanel } from "@/components/chart/PatientChartPanel";
 import { PatientFormsPanel } from "@/components/intake/PatientFormsPanel";
 import { PatientPaymentsPanel } from "@/components/payments/PatientPaymentsPanel";
+import { PatientInvoicesPanel } from "@/components/invoices/PatientInvoicesPanel";
 import { PaymentDrawer } from "@/components/payments/PaymentDrawer";
 import { InsurancePanel } from "@/components/insurance/InsurancePanel";
 import { TaskDrawer } from "@/components/workspace/TaskDrawer";
@@ -185,7 +186,10 @@ export function PatientFolder({ subjectKey, initialSection }: { subjectKey: stri
           ) : view === "forms" ? (
             <PatientFormsPanel subjectKey={subjectKey} />
           ) : view === "payments" ? (
-            <PatientPaymentsPanel subjectKey={subjectKey} name={s.name} clinicId={s.clinicId} />
+            <div className="space-y-5">
+              <PatientInvoicesPanel subjectKey={subjectKey} name={s.name} clinicId={s.clinicId} />
+              <PatientPaymentsPanel subjectKey={subjectKey} name={s.name} clinicId={s.clinicId} />
+            </div>
           ) : view === "insurance" ? (
             <InsurancePanel subjectKey={subjectKey} />
           ) : view === "care" ? (

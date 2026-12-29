@@ -2674,3 +2674,141 @@ export const adCalls = mysqlTable("adCalls", {
 }, (t) => ({
   leadIdx: index("adCalls_lead_idx").on(t.leadId),
 }));
+
+// ---------------------------------------------------------------------------
+// Invoices (added 2026-12-29): a person makes an invoice for a patient (self-pay services, a copay,
+// a high-deductible patient's part of a visit, a receipt for insurance or an HSA) or, for admins, for
+// a DexaFit Katy customer. Nothing is made automatically and nothing is read from Master Billing.
+// ---------------------------------------------------------------------------
+
+/** The price list (admins edit it). unitCents null = "type the amount" (copays, deductibles). */
+export const invoiceItems = mysqlTable("invoiceItems", {
+  id: int("id").autoincrement().primaryKey(),
+  /** mypcp | dexafit */
+  business: varchar("business", { length: 8 }).notNull(),
+  /** service | copay | deductible | coinsurance | other */
+  kind: varchar("kind", { length: 12 }).notNull().default("service"),
+  name: varchar("name", { length: 160 }).notNull(),
+  nameEs: varchar("nameEs", { length: 160 }),
+  /** The item's usual procedure code (offered, never applied without a person). */
+  code: varchar("code", { length: 16 }),
+  unitCents: int("unitCents"),
+  active: boolean("active").default(true).notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  updatedByUserId: int("updatedByUserId").references(() => users.id),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ({
+  businessIdx: index("invoiceItems_business_idx").on(t.business, t.active, t.sortOrder),
+}));
+
+export const invoices = mysqlTable("invoices", {
+  id: int("id").autoincrement().primaryKey(),
+  business: varchar("business", { length: 8 }).notNull(),
+  /** Given when the invoice is issued: INV-2026-0001 / DX-2026-0001. */
+  number: varchar("number", { length: 24 }).unique(),
+  numberYear: int("numberYear"),
+  numberSeq: int("numberSeq"),
+  /** draft | issued | void */
+  status: varchar("status", { length: 8 }).notNull().default("draft"),
+  /** Receipt for insurance or an HSA: prints the codes, the provider's NPI and the practice's Tax ID. */
+  superbill: boolean("superbill").default(false).notNull(),
+  subjectKey: varchar("subjectKey", { length: 120 }),
+  patientId: int("patientId").references(() => patients.id),
+  /** Who it's for, as printed (copied from the patient when picked, or typed). */
+  customerName: varchar("customerName", { length: 255 }).notNull().default(""),
+  customerDob: varchar("customerDob", { length: 10 }),
+  customerAddress: varchar("customerAddress", { length: 255 }),
+  customerPhone: varchar("customerPhone", { length: 32 }),
+  customerEmail: varchar("customerEmail", { length: 255 }),
+  clinicId: int("clinicId").references(() => clinics.id),
+  providerId: int("providerId").references(() => providers.id),
+  /** Copied at issue, so the invoice never changes afterwards. */
+  providerName: varchar("providerName", { length: 255 }),
+  providerNpi: varchar("providerNpi", { length: 10 }),
+  serviceDate: varchar("serviceDate", { length: 10 }),
+  issueDate: varchar("issueDate", { length: 10 }),
+  dueDate: varchar("dueDate", { length: 10 }),
+  /** en | es */
+  language: varchar("language", { length: 2 }).notNull().default("en"),
+  /** [{ code, text }] typed or picked by the person making the invoice. */
+  diagnoses: json("diagnoses"),
+  /** Printed on the invoice. */
+  notes: text("notes"),
+  subtotalCents: int("subtotalCents").default(0).notNull(),
+  discountCents: int("discountCents").default(0).notNull(),
+  totalCents: int("totalCents").default(0).notNull(),
+  paidCents: int("paidCents").default(0).notNull(),
+  /** What printed in the header at issue (legal name, address, phone, Tax ID, footer). */
+  header: json("header"),
+  /** The patient's link (/i/<token>): only its SHA-256 is kept. */
+  tokenHash: varchar("tokenHash", { length: 64 }).unique(),
+  /** Makes the link (with the invoice id and the app secret); a new one retires the old link. */
+  linkNonce: varchar("linkNonce", { length: 32 }),
+  linkExpiresAt: datetime("linkExpiresAt"),
+  linkTries: int("linkTries").default(0).notNull(),
+  linkLockedUntil: datetime("linkLockedUntil"),
+  /** email | text | copy */
+  sentVia: varchar("sentVia", { length: 8 }),
+  sentTo: varchar("sentTo", { length: 64 }),
+  sentAt: datetime("sentAt"),
+  viewedAt: datetime("viewedAt"),
+  /** The open Square payment link for the balance (squareRequests.id). */
+  payRequestId: int("payRequestId"),
+  voidReason: varchar("voidReason", { length: 255 }),
+  voidedAt: datetime("voidedAt"),
+  voidedByUserId: int("voidedByUserId").references(() => users.id),
+  issuedAt: datetime("issuedAt"),
+  issuedByUserId: int("issuedByUserId").references(() => users.id),
+  createdByUserId: int("createdByUserId").references(() => users.id),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ({
+  seqUnique: uniqueIndex("invoices_seq_unique").on(t.business, t.numberYear, t.numberSeq),
+  subjectIdx: index("invoices_subject_idx").on(t.subjectKey, t.createdAt),
+  statusIdx: index("invoices_status_idx").on(t.business, t.status, t.createdAt),
+  clinicIdx: index("invoices_clinic_idx").on(t.clinicId, t.createdAt),
+}));
+
+export const invoiceLines = mysqlTable("invoiceLines", {
+  id: int("id").autoincrement().primaryKey(),
+  invoiceId: int("invoiceId").notNull().references(() => invoices.id),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  itemId: int("itemId").references(() => invoiceItems.id),
+  kind: varchar("kind", { length: 12 }).notNull().default("service"),
+  description: varchar("description", { length: 255 }).notNull(),
+  code: varchar("code", { length: 16 }),
+  qty: int("qty").default(1).notNull(),
+  unitCents: int("unitCents").notNull(),
+  /** The price-list price when the line was added (a changed price shows against it). */
+  listCents: int("listCents"),
+  discountCents: int("discountCents").default(0).notNull(),
+  totalCents: int("totalCents").notNull(),
+}, (t) => ({
+  invoiceIdx: index("invoiceLines_invoice_idx").on(t.invoiceId, t.sortOrder),
+}));
+
+export const invoicePayments = mysqlTable("invoicePayments", {
+  id: int("id").autoincrement().primaryKey(),
+  invoiceId: int("invoiceId").notNull().references(() => invoices.id),
+  amountCents: int("amountCents").notNull(),
+  /** Refunded in Square since (online payments only); the invoice counts amountCents - refundedCents as paid. */
+  refundedCents: int("refundedCents").notNull().default(0),
+  /** cash | card | check | square | other */
+  method: varchar("method", { length: 8 }).notNull(),
+  /** Check number, last 4 of the card, receipt number. */
+  reference: varchar("reference", { length: 80 }),
+  paidOn: varchar("paidOn", { length: 10 }).notNull(),
+  note: varchar("note", { length: 255 }),
+  /** An online payment: the Square payment link it came through (one payment per link). */
+  squareRequestId: int("squareRequestId").unique(),
+  squarePaymentId: varchar("squarePaymentId", { length: 64 }),
+  recordedByUserId: int("recordedByUserId").references(() => users.id),
+  removedAt: datetime("removedAt"),
+  removedByUserId: int("removedByUserId").references(() => users.id),
+  removeReason: varchar("removeReason", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ({
+  invoiceIdx: index("invoicePayments_invoice_idx").on(t.invoiceId, t.paidOn),
+  paidIdx: index("invoicePayments_paid_idx").on(t.paidOn),
+}));

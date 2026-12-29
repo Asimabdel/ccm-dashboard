@@ -28,6 +28,7 @@ import { PatientFormsPanel } from "@/components/intake/PatientFormsPanel";
 import { SendFormsDialog, type SendPreset } from "@/components/intake/SendFormsDialog";
 import { PatientChartPanel } from "@/components/chart/PatientChartPanel";
 import { PatientPaymentsPanel } from "@/components/payments/PatientPaymentsPanel";
+import { PatientInvoicesPanel } from "@/components/invoices/PatientInvoicesPanel";
 import { PatientMessagesPanel } from "@/components/messages/PatientMessagesPanel";
 import { SendFaxDialog } from "@/components/fax/SendFaxDialog";
 import { TextPatientButton } from "@/components/texts/TextPatientButton";
@@ -387,7 +388,12 @@ function Patient360({ subjectKey, id }: { subjectKey: string; id: number | null 
           {tab === "folder" && (caps?.chartBasic || caps?.flowView) && (
             <PatientFolder subjectKey={subjectKey} initialSection={(FOLDER_SECTION_LIST as string[]).includes(params.get("s") ?? "") ? (params.get("s") as FolderSection) : null} />
           )}
-          {tab === "payments" && caps?.payments && <PatientPaymentsPanel subjectKey={subjectKey} name={p.name} clinicId={p.clinicId ?? null} />}
+          {tab === "payments" && caps?.payments && (
+            <div className="space-y-5">
+              <PatientInvoicesPanel subjectKey={subjectKey} name={p.name} clinicId={p.clinicId ?? null} />
+              <PatientPaymentsPanel subjectKey={subjectKey} name={p.name} clinicId={p.clinicId ?? null} />
+            </div>
+          )}
 
           {caps?.injections && <InjectionDialog open={injectionOpen} onOpenChange={setInjectionOpen} subjectKey={subjectKey} patientName={p.name} />}
           {caps?.sendFax && <SendFaxDialog open={faxOpen} onOpenChange={setFaxOpen} preset={{ subjectKey, patientName: p.name, clinicId: p.clinicId }} />}

@@ -29,6 +29,8 @@ import * as intake from "../intakeDb";
 import * as availity from "../availityDb";
 import * as docs from "../documentsDb";
 import * as square from "../squareDb";
+import * as inv from "../invoiceDb";
+import { INVOICE_LANGS, LINE_KIND_LIST, MANUAL_PAY_METHODS, MAX_DIAGNOSES, MAX_LINES, MAX_QTY, MAX_TOTAL_CENTS, MAX_UNIT_CENTS, PAY_STATE_LIST, type LineKind, type PayState } from "../../shared/invoices";
 import * as folders from "../folderDb";
 import * as directory from "../directoryDb";
 import * as programs from "../programsDb";
@@ -149,6 +151,8 @@ const subjectKeyRe = /^(p:\d+|s:.{1,110})$/;
 const paymentSubjectRe = /^(p:\d+|s:.{1,110}|f:.{1,120})$/;
 /** Any patient: roster (p:), schedule (s:) or Practice Fusion-only (f:). */
 const patientKey = z.string().regex(paymentSubjectRe);
+const invoiceBusiness = z.enum(["mypcp", "dexafit"]);
+const invoiceId = z.number().int().positive();
 /** An in-office test's numbers (checked against that test's fields in shared/officeTests.ts). */
 const officeTestResults = z.record(z.string().max(20), z.union([z.number(), z.string().max(40)]));
 const newPaymentRequest = z.object({
@@ -748,6 +752,147 @@ export const workspaceRouter = router({
     forSubject: protectedProcedure.input(z.object({ subjectKey: z.string().regex(paymentSubjectRe) })).query(async ({ ctx, input }) => {
       const actor = await actorFor(ctx, "payments");
       return run(() => square.subjectPayments(actor, input.subjectKey));
+    }),
+  }),
+
+  /** Invoices: a person makes an invoice for a patient (or, for admins, a DexaFit Katy customer). Nothing is automatic. */
+  invoices: router({
+    setup: protectedProcedure.query(async ({ ctx }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.invoiceSetup(actor));
+    }),
+    list: protectedProcedure
+      .input(z.object({
+        business: invoiceBusiness.nullish(),
+        state: z.enum(["all", "open", ...PAY_STATE_LIST] as [string, ...string[]]).nullish(),
+        clinicId: z.number().int().min(0).nullish(),
+        q: z.string().max(100).nullish(),
+        from: dateStr.nullish(), to: dateStr.nullish(),
+      }))
+      .query(async ({ ctx, input }) => {
+        const actor = await actorFor(ctx, "invoices");
+        return run(() => inv.listInvoices(actor, { ...input, state: (input.state ?? "all") as PayState | "open" | "all" }));
+      }),
+    get: protectedProcedure.input(z.object({ id: invoiceId })).query(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.getInvoice(actor, input.id));
+    }),
+    forSubject: protectedProcedure.input(z.object({ subjectKey: patientKey })).query(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.subjectInvoices(actor, input.subjectKey));
+    }),
+    searchPatients: protectedProcedure.input(z.object({ q: z.string().trim().min(2).max(100) })).query(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return inv.invoicePatientSearch(actor, input.q);
+    }),
+    // A mutation, so the patient's key (name + date of birth for some) never lands in a URL.
+    customer: protectedProcedure.input(z.object({ subjectKey: patientKey })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.invoiceCustomer(actor, input.subjectKey));
+    }),
+    create: protectedProcedure.input(z.object({ business: invoiceBusiness, subjectKey: patientKey.nullish(), clinicId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.createInvoice(actor, input));
+    }),
+    save: protectedProcedure
+      .input(z.object({
+        id: invoiceId,
+        superbill: z.boolean(),
+        subjectKey: patientKey.nullable(),
+        customerName: z.string().max(255), customerDob: dateStr.nullable(), customerAddress: z.string().max(255), customerPhone: z.string().max(32), customerEmail: z.string().max(255),
+        clinicId: z.number().int().positive().nullable(), providerId: z.number().int().positive().nullable(),
+        serviceDate: dateStr.nullable(), dueDate: dateStr.nullable(),
+        language: z.enum(INVOICE_LANGS),
+        diagnoses: z.array(z.object({ code: z.string().max(12), text: z.string().max(200).nullish() })).max(MAX_DIAGNOSES),
+        notes: z.string().max(1000),
+        lines: z.array(z.object({
+          itemId: z.number().int().positive().nullish(),
+          kind: z.enum(LINE_KIND_LIST as [LineKind, ...LineKind[]]),
+          description: z.string().max(255),
+          code: z.string().max(16).nullish(),
+          qty: z.number().int().min(1).max(MAX_QTY),
+          unitCents: z.number().int().min(0).max(MAX_UNIT_CENTS),
+          discountCents: z.number().int().min(0).max(MAX_UNIT_CENTS * MAX_QTY).optional(),
+        })).max(MAX_LINES),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const actor = await actorFor(ctx, "invoices");
+        return run(() => inv.saveDraft(actor, input));
+      }),
+    discard: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.discardDraft(actor, input.id));
+    }),
+    copy: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.copyInvoice(actor, input.id));
+    }),
+    chartDiagnoses: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.chartDiagnoses(actor, input.id));
+    }),
+    issue: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.issueInvoice(actor, input.id));
+    }),
+    recordPayment: protectedProcedure
+      .input(z.object({ id: invoiceId, amountCents: z.number().int().positive().max(MAX_TOTAL_CENTS), method: z.enum(MANUAL_PAY_METHODS), reference: z.string().max(80).nullish(), paidOn: dateStr.nullish(), note: z.string().max(255).nullish() }))
+      .mutation(async ({ ctx, input }) => {
+        const actor = await actorFor(ctx, "invoices");
+        return run(() => inv.recordPayment(actor, input));
+      }),
+    removePayment: protectedProcedure.input(z.object({ paymentId: invoiceId, reason: z.string().trim().min(3).max(255) })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.removePayment(actor, input));
+    }),
+    void: protectedProcedure.input(z.object({ id: invoiceId, reason: z.string().trim().min(3).max(255) })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.voidInvoice(actor, input));
+    }),
+    pdf: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.staffInvoicePdf(actor, input.id));
+    }),
+    payLink: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.createPayLink(actor, input.id));
+    }),
+    email: protectedProcedure.input(z.object({ id: invoiceId, to: z.string().trim().email().max(255) })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.emailInvoice(actor, { ...input, origin: reqOrigin(ctx) }));
+    }),
+    text: protectedProcedure.input(z.object({ id: invoiceId, phone: z.string().max(32).nullish() })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.textInvoice(actor, { ...input, origin: reqOrigin(ctx) }));
+    }),
+    link: protectedProcedure.input(z.object({ id: invoiceId })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.invoiceLink(actor, { ...input, origin: reqOrigin(ctx) }));
+    }),
+    // Admins: the price list, the settings and the providers' NPIs.
+    saveItem: protectedProcedure
+      .input(z.object({
+        id: invoiceId.nullish(), business: invoiceBusiness, kind: z.enum(LINE_KIND_LIST as [LineKind, ...LineKind[]]),
+        name: z.string().trim().min(1).max(160), nameEs: z.string().max(160).nullish(), code: z.string().max(16).nullish(),
+        unitCents: z.number().int().min(0).max(MAX_UNIT_CENTS).nullable(), active: z.boolean(), sortOrder: z.number().int().min(0).max(100000).nullish(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const actor = await actorFor(ctx, "invoices");
+        return run(() => inv.saveInvoiceItem(actor, input));
+      }),
+    saveSettings: protectedProcedure
+      .input(z.object({
+        business: invoiceBusiness, legalName: z.string().max(160).optional(), taxId: z.string().max(20).optional(), address: z.string().max(255).optional(),
+        phone: z.string().max(32).optional(), email: z.string().max(255).optional(), dueDays: z.number().int().min(0).max(90).optional(),
+        footerEn: z.string().max(400).optional(), footerEs: z.string().max(400).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const actor = await actorFor(ctx, "invoices");
+        return run(() => inv.saveInvoiceSettings(actor, input));
+      }),
+    setProviderNpi: protectedProcedure.input(z.object({ providerId: invoiceId, npi: z.string().max(20) })).mutation(async ({ ctx, input }) => {
+      const actor = await actorFor(ctx, "invoices");
+      return run(() => inv.setProviderNpi(actor, input));
     }),
   }),
 

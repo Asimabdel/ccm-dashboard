@@ -501,6 +501,8 @@ async function settle(ids: string[]) {
     if (req && r.requestId !== req.id) patch.requestId = req.id;
     if (req && r.status === "COMPLETED" && req.status !== "paid") {
       await d.update(squareRequests).set({ status: "paid", paymentId: r.id, paidAt: r.createdAt, squareStatus: "COMPLETED" }).where(eq(squareRequests.id, req.id));
+      // A payment link made from an invoice: the payment goes onto that invoice.
+      await (await import("./invoiceDb")).squareRequestPaid(req.id).catch((e) => console.error("[invoices] square payment:", (e as Error).message));
     }
     // Category
     let category = r.category as PaymentCategory | null;
@@ -606,6 +608,21 @@ async function checkRequest(c: SquareConfig, r: typeof squareRequests.$inferSele
     if (p) await ingestPayments(c, [p]);
   }
   if (!paymentIds.length && o?.state === "CANCELED") await d.update(squareRequests).set({ status: "canceled", squareStatus: "CANCELED" }).where(eq(squareRequests.id, r.id));
+}
+
+// An invoice with an online payment link waiting: ask Square about that one link now, instead of
+// waiting for the webhook or the next sync. At most once every 15 seconds per link.
+const requestAskedAt = new Map<number, number>();
+export async function refreshRequest(id: number) {
+  const now = Date.now();
+  if (now - (requestAskedAt.get(id) ?? 0) < 15_000) return;
+  if (requestAskedAt.size > 2000) requestAskedAt.clear();
+  requestAskedAt.set(id, now);
+  const [r] = await (await db()).select().from(squareRequests).where(eq(squareRequests.id, id)).limit(1);
+  if (!r || r.status !== "open") return;
+  const c = await config();
+  if (!ready(c)) return;
+  await checkRequest(c, r);
 }
 
 async function applyCheckout(c: SquareConfig, co: Json) {

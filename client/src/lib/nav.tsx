@@ -1,6 +1,6 @@
 import type React from "react";
 import {
-  Banknote, LayoutDashboard, Users, ClipboardList, UserCog, AlertTriangle, Receipt,
+  Banknote, LayoutDashboard, Users, ClipboardList, UserCog, AlertTriangle, Receipt, ReceiptText,
   BarChart3, PhoneCall, CalendarClock, ShieldCheck, Building2, Stethoscope, Target,
   UserMinus, Ban, Pill, PhoneOutgoing, Activity, Sunrise, CalendarDays, BriefcaseBusiness,
   Home, ListTodo, Waypoints, Radar, BookOpen, UsersRound, PlugZap, Mail, BadgeCheck, Gauge, Printer, CalendarPlus, ClipboardSignature, FileSignature, Wallet, HeartPulse, ClipboardCheck, FlaskConical, Link2, NotebookPen, MessagesSquare, FileBarChart, HeartHandshake, TrendingUp, Landmark,
@@ -50,6 +50,8 @@ const INSURANCE: NavItem = { label: "Insurance checker", path: "/insurance", ico
 /** What each patient will likely owe at check-in, from past insurance payments. Added after Insurance checker by the layout for those who may see it. */
 export const COPAYS: NavItem = { label: "Copays & deductibles", path: "/copays", icon: Banknote };
 const PAYMENTS: NavItem = { label: "Payments", path: "/payments", icon: Wallet };
+/** Make an invoice for a patient (admins, office managers, front desk). */
+const INVOICES: NavItem = { label: "Invoices", path: "/invoices", icon: ReceiptText };
 /** Only for the admins named for it (server/masterBillingAccess.ts): added to Revenue by the layout. */
 export const MASTER_BILLING: NavItem = { label: "Master Billing", path: "/master-billing", icon: Landmark };
 
@@ -89,6 +91,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
       label: "Revenue",
       items: [
         PAYMENTS,
+        INVOICES,
         { label: "Billing", path: "/billing", icon: Receipt },
         { label: "Reports", path: "/reports", icon: BarChart3 },
       ],
@@ -112,7 +115,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
   ],
   // Admin for one office (their home clinic): everything here is limited to that office. No CCM pages.
   office_manager: [
-    { label: "Workspace", items: [HOME, MY_WORK, MESSAGES, BOOKINGS, FORMS, DOCUMENTS, FAXES, FLOW, OPPORTUNITIES, TESTING, PATIENTS, WELLNESS, INSURANCE, PAYMENTS, PLAYBOOKS] },
+    { label: "Workspace", items: [HOME, MY_WORK, MESSAGES, BOOKINGS, FORMS, DOCUMENTS, FAXES, FLOW, OPPORTUNITIES, TESTING, PATIENTS, WELLNESS, INSURANCE, PAYMENTS, INVOICES, PLAYBOOKS] },
     {
       label: "My office",
       items: [
@@ -168,14 +171,14 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
     ME,
   ],
   front_desk: [
-    { label: "Workspace", items: [HOME, MY_WORK, MESSAGES, BOOKINGS, FORMS, DOCUMENTS, EMAILS, FAXES, FLOW, OPPORTUNITIES, TESTING, PATIENTS, WELLNESS, INSURANCE, PAYMENTS, PLAYBOOKS] },
+    { label: "Workspace", items: [HOME, MY_WORK, MESSAGES, BOOKINGS, FORMS, DOCUMENTS, EMAILS, FAXES, FLOW, OPPORTUNITIES, TESTING, PATIENTS, WELLNESS, INSURANCE, PAYMENTS, INVOICES, PLAYBOOKS] },
     { label: "Care Management", items: [CCM_ROSTER, { label: "Follow-ups", path: "/follow-ups", icon: CalendarClock }] },
     ME,
   ],
   // MAs get operational pages only; the server fences CCM/billing data away from them.
   // Since 2026-10-01: the front desk's pages (each limited to the clinic they work at).
   medical_assistant: [
-    { label: "Workspace", items: [HOME, MY_WORK, MESSAGES, BOOKINGS, FORMS, DOCUMENTS, EMAILS, FAXES, FLOW, OPPORTUNITIES, TESTING, PATIENTS, WELLNESS, INSURANCE, PAYMENTS, PLAYBOOKS] },
+    { label: "Workspace", items: [HOME, MY_WORK, MESSAGES, BOOKINGS, FORMS, DOCUMENTS, EMAILS, FAXES, FLOW, OPPORTUNITIES, TESTING, PATIENTS, WELLNESS, INSURANCE, PAYMENTS, INVOICES, PLAYBOOKS] },
     { label: "Care Management", items: [CCM_ROSTER, { label: "Follow-ups", path: "/follow-ups", icon: CalendarClock }] },
     ME,
   ],
